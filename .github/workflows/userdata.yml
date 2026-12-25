@@ -1,0 +1,44 @@
+name: Build nabu userdata
+
+on:
+  workflow_dispatch:
+    inputs:
+      ipsw_url:
+        description: "IPSW URL or release asset name"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-userdata:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h
+
+      - name: Install Linux toolchain
+        run: sudo tools/linux/setup-toolchain.py
+
+      - name: Fetch IPSW
+        run: |
+          mkdir -p /tmp/ipsw
+          curl -L -o /tmp/ipsw/ipados17.ipsw "${{ inputs.ipsw_url }}"
+
+      - name: Build userdata
+        run: ./unixnu build userdata --ipsw /tmp/ipsw/ipados17.ipsw
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nabu-userdata-root
+          path: out/**/userdata/userdata-root.img
+          if-no-files-found: error
